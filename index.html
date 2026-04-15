@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Root Finder — Numerical Methods Explorer</title>
+  <meta name="description" content="Find roots of non-linear equations interactively using Bisection, Newton-Raphson, and Secant numerical methods with live graph visualization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- math.js for expression parsing & auto-differentiation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+  <!-- Chart.js for plotting -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════════════
+       DESIGN TOKENS
+    ═══════════════════════════════════════════════ */
+    :root {
+      --bg-base:      #070714;
+      --bg-surface:   #0f0f23;
+      --bg-card:      #13132b;
+      --bg-input:     #1a1a38;
+      --bg-hover:     #1f1f42;
+      --border:       #2a2a55;
+      --border-focus: #6c63ff;
+
+      --accent:       #6c63ff;
+      --accent-dim:   #4a45b0;
+      --accent2:      #a855f7;
+      --success:      #10d9a4;
+      --danger:       #ff4d6d;
+      --warning:      #fbbf24;
+
+      --text-1:   #e8e8ff;
+      --text-2:   #9898c0;
+      --text-3:   #5a5a80;
+
+      --font-sans: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+
+      --shadow-glow: 0 0 30px rgba(108,99,255,.18);
+      --shadow-card: 0 8px 32px rgba(0,0,0,.5);
+    }
+
+    /* ═══════════════════════════════════════════════
+       RESET & BASE
+    ═══════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--text-1);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-surface); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* ═══════════════════════════════════════════════
+       BACKGROUND GRID & GLOW
+    ═══════════════════════════════════════════════ */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: .28;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .hero-glow {
+      position: fixed;
+      width: 600px; height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(108,99,255,.18) 0%, transparent 70%);
+      top: -150px; left: -100px;
+      pointer-events: none; z-index: 0;
+      animation: driftGlow 12s ease-in-out infinite alternate;
+    }
+    .hero-glow2 {
+      background: radial-gradient(circle, rgba(168,85,247,.12) 0%, transparent 70%);
+      bottom: -200px; right: -100px; top: auto; left: auto;
+      animation-delay: -6s;
+    }
+    @keyframes driftGlow {
+      from { transform: translate(0,0); }
+      to   { transform: translate(60px, 40px); }
+    }
+
+    /* ═══════════════════════════════════════════════
+       LAYOUT
+    ═══════════════════════════════════════════════ */
+    .app-wrapper {
+      position: relative; z-index: 1;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 24px 60px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       TOP NAV
+    ═══════════════════════════════════════════════ */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 20px;
+      box-shadow: 0 0 16px rgba(108,99,255,.4);
+    }
+    .logo h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--text-1), var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .logo p { font-size: .78rem; color: var(--text-3); }
+
+    .badge-pill {
+      font-size: .72rem; font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 99px;
+      background: rgba(108,99,255,.15);
+      border: 1px solid var(--accent-dim);
+      color: var(--accent);
+      letter-spacing: .04em;
+    }
+
+    /* ═══════════════════════════════════════════════
+       MAIN GRID
+    ═══════════════════════════════════════════════ */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media(max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ═══════════════════════════════════════════════
+       CARD / PANEL
+    ═══════════════════════════════════════════════ */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+      transition: border-color .3s;
+    }
+    .card:hover { border-color: var(--border-focus); }
+
+    .section-title {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1; height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+
+    /* ═══════════════════════════════════════════════
+       FORM ELEMENTS
+    ═══════════════════════════════════════════════ */
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: .8rem;
+      font-weight: 500;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      letter-spacing: .02em;
+    }
+    .field label span { color: var(--accent); }
+
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      color: var(--text-1);
+      font-family: var(--font-mono);
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .25s, box-shadow .25s, background .25s;
+    }
+    input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+      background: var(--bg-hover);
+      box-shadow: 0 0 0 3px rgba(108,99,255,.18);
+    }
+    input::placeholder { color: var(--text-3); }
+
+    .hint {
+      font-size: .72rem; color: var(--text-3);
+      margin-top: 4px; letter-spacing: .01em;
+    }
+
+    /* ── Method pills ── */
+    .method-pills {
+      display: flex; gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 8px 18px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-2);
+      font-size: .82rem; font-weight: 500;
+      cursor: pointer;
+      transition: all .22s;
+      user-select: none;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--text-1); }
+    .pill.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(108,99,255,.4);
+    }
+
+    /* ── Two-col inputs ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* ── Divider ── */
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 18px 0;
+    }
+
+    /* ── Solve button ── */
+    #btn-solve {
+      width: 100%;
+      padding: 14px;
+      border: none; border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: 1rem; font-weight: 700;
+      cursor: pointer;
+      letter-spacing: .04em;
+      position: relative; overflow: hidden;
+      transition: opacity .2s, transform .15s, box-shadow .2s;
+      box-shadow: 0 6px 24px rgba(108,99,255,.35);
+    }
+    #btn-solve::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: white;
+      opacity: 0; transition: opacity .2s;
+    }
+    #btn-solve:hover { opacity: .92; transform: translateY(-1px); box-shadow: 0 10px 32px rgba(108,99,255,.5); }
+    #btn-solve:active { transform: translateY(0); }
+    #btn-solve:hover::before { opacity: .05; }
+    #btn-solve .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Reset button ── */
+    #btn-reset {
+      width: 100%; margin-top: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-2);
+      font-family: var(--font-sans);
+      font-size: .88rem; font-weight: 500;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    #btn-reset:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Result card ── */
+    #result-box {
+      margin-top: 14px;
+      padding: 14px 18px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: .83rem;
+      line-height: 1.8;
+      font-family: var(--font-mono);
+      min-height: 82px;
+      color: var(--text-3);
+      transition: all .3s;
+    }
+    #result-box.success {
+      border-color: var(--success);
+      background: rgba(16,217,164,.08);
+      color: var(--success);
+    }
+    #result-box.error {
+      border-color: var(--danger);
+      background: rgba(255,77,109,.08);
+      color: var(--danger);
+    }
+
+    /* ═══════════════════════════════════════════════
+       RIGHT PANEL
+    ═══════════════════════════════════════════════ */
+    .right-panel {
+      display: flex; flex-direction: column; gap: 24px;
+    }
+
+    /* ── Tabs ── */
+    .tab-bar {
+      display: flex; gap: 4px;
+      background: var(--bg-surface);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      width: fit-content;
+      margin-bottom: 16px;
+    }
+    .tab {
+      padding: 8px 22px;
+      border-radius: 6px;
+      font-size: .85rem; font-weight: 600;
+      cursor: pointer;
+      color: var(--text-2);
+      transition: all .2s;
+      user-select: none;
+    }
+    .tab.active { background: var(--bg-card); color: var(--text-1); box-shadow: var(--shadow-card); }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeUp .3s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Chart ── */
+    .chart-wrap {
+      position: relative;
+      background: var(--bg-surface);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      padding: 16px;
+      aspect-ratio: 16/7;
+    }
+    .chart-empty {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--text-3); font-size: .9rem; gap: 8px;
+      pointer-events: none;
+    }
+    .chart-empty .icon { font-size: 2.5rem; opacity: .4; }
+
+    /* ── Legend pills ── */
+    .chart-legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .78rem; color: var(--text-2);
+    }
+    .legend-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+    }
+
+    /* ── Function stats strip ── */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      transition: border-color .25s;
+    }
+    .stat-card:hover { border-color: var(--accent); }
+    .stat-card .label { font-size: .72rem; color: var(--text-3); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+    .stat-card .value { font-family: var(--font-mono); font-size: 1rem; font-weight: 600; color: var(--text-1); }
+    .stat-card .value.accent { color: var(--success); }
+    .stat-card .value.dim    { color: var(--text-3); }
+
+    /* ═══════════════════════════════════════════════
+       ITERATION TABLE
+    ═══════════════════════════════════════════════ */
+    .table-header {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .table-header h2 { font-size: 1rem; font-weight: 600; }
+    .converge-badge {
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: .75rem; font-weight: 600;
+      background: rgba(16,217,164,.12);
+      color: var(--success);
+      border: 1px solid rgba(16,217,164,.3);
+      display: none;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+      min-width: 600px;
+    }
+    thead tr {
+      background: linear-gradient(90deg, var(--accent-dim), var(--bg-surface));
+    }
+    thead th {
+      padding: 12px 16px;
+      text-align: center;
+      font-weight: 600;
+      font-size: .75rem;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: #c8c8ff;
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-top: 1px solid var(--border);
+      transition: background .15s;
+    }
+    tbody tr:nth-child(odd)  { background: var(--bg-surface); }
+    tbody tr:nth-child(even) { background: var(--bg-card); }
+    tbody tr:hover { background: var(--bg-hover); }
+    tbody tr.converged-row { background: rgba(16,217,164,.08) !important; }
+    tbody td {
+      padding: 10px 16px;
+      text-align: center;
+      font-family: var(--font-mono);
+      color: var(--text-2);
+    }
+    tbody td:first-child { color: var(--accent); font-weight: 600; }
+    tbody td.highlight { color: var(--success); }
+
+    .table-empty {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-3); font-size: .9rem;
+    }
+
+    /* ═══════════════════════════════════════════════
+       TOAST NOTIFICATIONS
+    ═══════════════════════════════════════════════ */
+    #toast {
+      position: fixed;
+      bottom: 30px; right: 30px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 20px;
+      font-size: .88rem;
+      color: var(--text-1);
+      box-shadow: var(--shadow-card);
+      z-index: 9999;
+      transform: translateY(20px); opacity: 0;
+      transition: all .35s cubic-bezier(.34,1.56,.64,1);
+      pointer-events: none;
+      max-width: 340px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.error-toast { border-color: var(--danger); color: var(--danger); }
+    #toast.success-toast { border-color: var(--success); color: var(--success); }
+
+    /* ═══════════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════════ */
+    @media(max-width: 640px) {
+      header { flex-wrap: wrap; gap: 10px; }
+      .main-grid { padding: 0; }
+      .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background effects -->
+<div class="hero-glow"></div>
+<div class="hero-glow hero-glow2"></div>
+
+<div class="app-wrapper">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⟁</div>
+      <div>
+        <h1>Root Finder</h1>
+        <p>Numerical Methods Explorer</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <span class="badge-pill">Bisection</span>
+      <span class="badge-pill">Newton-Raphson</span>
+      <span class="badge-pill">Secant</span>
+    </div>
+  </header>
+
+  <!-- ── Main ── -->
+  <div class="main-grid">
+
+    <!-- ════ LEFT: Controls ════ -->
+    <aside>
+      <div class="card">
+        <div class="section-title">⚙ Configure</div>
+
+        <!-- Function -->
+        <div class="field">
+          <label>Function <span>f(x)</span></label>
+          <input type="text" id="inp-func" value="x^3 - x - 2"
+                 placeholder="e.g. x^3 - x - 2" autocomplete="off" spellcheck="false" />
+          <p class="hint">Use <code>^</code> for power, <code>sin</code>, <code>cos</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>pi</code>, <code>e</code></p>
+        </div>
+
+        <!-- Method selector -->
+        <div class="section-title" style="margin-top:18px;">⊕ Method</div>
+        <div class="method-pills">
+          <div class="pill active" data-method="bisection">🔀 Bisection</div>
+          <div class="pill" data-method="newton">📐 Newton-Raphson</div>
+          <div class="pill" data-method="secant">📏 Secant</div>
+        </div>
+
+        <!-- Bisection params -->
+        <div id="params-bisection" class="method-params">
+          <div class="two-col">
+            <div class="field">
+              <label>Left endpoint <span>a</span></label>
+              <input type="number" id="inp-a" value="1" step="any" />
+            </div>
+            <div class="field">
+              <label>Right endpoint <span>b</span></label>
+              <input type="number" id="inp-b" value="2" step="any" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Newton params -->
+        <div id="params-newton" class="method-params" style="display:none">
+          <div class="field">
+            <label>Initial guess <span>x₀</span></label>
+            <input type="number" id="inp-x0-nr" value="1.5" step="any" />
+          </div>
+        </div>
+
+        <!-- Secant params -->
+        <div id="params-secant" class="method-params" style="display:none">
+          <div class="two-col">
+            <div class="field">
+              <label>Initial guess <span>x₀</span></label>
+              <input type="number" id="inp-x0-sc" value="1" step="any" />
+            </div>
+            <div class="field">
+              <label>Initial guess <span>x₁</span></label>
+              <input type="number" id="inp-x1-sc" value="2" step="any" />
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Tolerance & iterations -->
+        <div class="two-col">
+          <div class="field">
+            <label>Tolerance <span>ε</span></label>
+            <input type="text" id="inp-tol" value="1e-7" />
+          </div>
+          <div class="field">
+            <label>Max Iterations</label>
+            <input type="number" id="inp-maxiter" value="100" min="1" max="1000" />
+          </div>
+        </div>
+
+        <!-- Plot range -->
+        <div class="field">
+          <label>Plot x-range</label>
+          <div class="two-col">
+            <input type="number" id="inp-xmin" value="-5" step="any" placeholder="x min" />
+            <input type="number" id="inp-xmax" value="5" step="any" placeholder="x max" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <button id="btn-solve">▶ &nbsp;Find Root</button>
+        <button id="btn-reset">✕ &nbsp;Reset</button>
+
+        <!-- Result -->
+        <div id="result-box">Enter parameters and click <strong>Find Root</strong> to begin.</div>
+      </div>
+    </aside>
+
+    <!-- ════ RIGHT: Visualisation ════ -->
+    <div class="right-panel">
+      <div class="card">
+        <div class="tab-bar">
+          <div class="tab active" data-tab="graph">📈 Graph</div>
+          <div class="tab" data-tab="table">📋 Iteration Table</div>
+        </div>
+
+        <!-- Graph tab -->
+        <div id="tab-graph" class="tab-content active">
+          <div class="chart-wrap">
+            <canvas id="chart-canvas"></canvas>
+            <div class="chart-empty" id="chart-empty">
+              <div class="icon">📉</div>
+              <div>Graph will appear after solving</div>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="chart-legend" id="chart-legend" style="display:none">
+            <div class="legend-item"><div class="legend-dot" style="background:#6c63ff"></div><span>f(x) curve</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div><span>Zero axis</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ff4d6d"></div><span>Root ≈ <span id="legend-root">—</span></span></div>
+          </div>
+
+          <!-- Stats strip -->
+          <div class="stats-strip">
+            <div class="stat-card">
+              <div class="label">Root  x ≈</div>
+              <div class="value accent" id="stat-root">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">f(root)</div>
+              <div class="value" id="stat-froot">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Iterations</div>
+              <div class="value" id="stat-iters">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">Final Error</div>
+              <div class="value" id="stat-error">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table tab -->
+        <div id="tab-table" class="tab-content">
+          <div class="table-header">
+            <h2 id="table-title">Iteration Table</h2>
+            <div class="converge-badge" id="converge-badge">Converged ✓</div>
+          </div>
+          <div class="table-scroll">
+            <table id="iter-table">
+              <thead id="iter-thead"><tr></tr></thead>
+              <tbody id="iter-tbody">
+                <tr><td colspan="6" class="table-empty">No data yet. Run a calculation first.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /right-panel -->
+  </div><!-- /main-grid -->
+</div><!-- /app-wrapper -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════════════════════════ */
+
+const $ = id => document.getElementById(id);
+
+let chartInstance = null;
+let currentMethod = 'bisection';
+
+/* Toast notification */
+function showToast(msg, type = 'error') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className   = `show ${type}-toast`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = ''; }, 4000);
+}
+
+/* Format number nicely */
+function fmt(v, digits=10) {
+  if (v === undefined || v === null || isNaN(v)) return '—';
+  if (!isFinite(v)) return '∞';
+  return Number(v).toFixed(digits);
+}
+function fmtSci(v, digits=4) {
+  if (!isFinite(v) || isNaN(v)) return '—';
+  return Number(v).toExponential(digits);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FUNCTION PARSING  (via math.js)
+═══════════════════════════════════════════════════════════════ */
+
+function parseFunction(exprStr) {
+  /* Returns { f, df } where f(x) and df(x) are evaluated functions */
+  exprStr = exprStr.trim();
+  if (!exprStr) throw new Error('Please enter a function f(x).');
+
+  let node;
+  try {
+    node = math.parse(exprStr);
+  } catch(e) {
+    throw new Error(`Cannot parse expression:\n${e.message}`);
+  }
+
+  const compiled = node.compile();
+  const f = x => compiled.evaluate({ x });
+
+  /* Symbolic derivative via math.js */
+  let dfCompiled;
+  try {
+    const deriv = math.derivative(node, 'x');
+    dfCompiled  = deriv.compile();
+  } catch(e) {
+    dfCompiled = null;
+  }
+  const df = dfCompiled ? (x => dfCompiled.evaluate({ x })) : null;
+
+  /* Quick sanity check */
+  try { const test = f(0); if (typeof test !== 'number') throw new Error(); }
+  catch(e) { throw new Error('Expression must be a function of x that returns a number.'); }
+
+  return { f, df };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   NUMERICAL METHODS
+═══════════════════════════════════════════════════════════════ */
+
+/** Bisection Method */
+function bisection(f, a, b, tol, maxIter) {
+  let fa = f(a), fb = f(b);
+  if (!isFinite(fa) || !isFinite(fb))
+    throw new Error('f(a) or f(b) is not finite. Check your function and interval.');
+  if (fa * fb > 0)
+    throw new Error(
+      `f(a)·f(b) > 0 — the interval [${a}, ${b}] does not bracket a root.\n` +
+      `f(${a}) = ${fa.toFixed(4)},  f(${b}) = ${fb.toFixed(4)}\n` +
+      `Try a different interval where f changes sign.`
+    );
+
+  const table = [];
+  let xn;
+
+  for (let i = 1; i <= maxIter; i++) {
+    xn        = (a + b) / 2;
+    const fxn = f(xn);
+    const err = (b - a) / 2;
+
+    table.push({ iter: i, a, b, xn, fxn, error: err });
+
+    if (Math.abs(fxn) < 1e-15 || err < tol) break;
+
+    if (fa * fxn < 0) { b = xn; }
+    else              { a = xn; fa = fxn; }
+  }
+  return { root: xn, table };
+}
+
+/** Newton-Raphson Method */
+function newtonRaphson(f, df, x0, tol, maxIter) {
+  if (!df) throw new Error('Could not compute symbolic derivative f\'(x). Try a simpler expression.');
+
+  const table = [];
+  let xn = x0;
+
+  for (let i = 1; i <= maxIter; i++) {
+    const fxn  = f(xn);
+    const dfxn = df(xn);
+
+    if (!isFinite(fxn) || !isFinite(dfxn))
+      throw new Error(`f(x) or f\'(x) is not finite at x = ${xn.toFixed(6)}. Try a different initial guess.`);
+
+    if (Math.abs(dfxn) < 1e-15)
+      throw new Error(
+        `f\'(x) ≈ 0 at x = ${xn.toFixed(6)}.\n` +
+        `Newton-Raphson cannot divide by zero. Try a different x₀.`
+      );
+
+    const xNew = xn - fxn / dfxn;
+    const err  = Math.abs(xNew - xn);
+    table.push({ iter: i, xn, fxn, dfxn, xn1: xNew, error: err });
+
+    xn = xNew;
+    if (err < tol) break;
+  }
+  return { root: xn, table };
+}
+
+/** Secant Method */
+function secant(f, x0, x1, tol, maxIter) {
+  const table = [];
+
+  for (let i = 1; i <= maxIter; i++) {
+    const fx0   = f(x0);
+    const fx1   = f(x1);
+    const denom = fx1 - fx0;
+
+    if (!isFinite(fx0) || !isFinite(fx1))
+      throw new Error(`f(x) is not finite. Try different initial guesses.`);
+
+    if (Math.abs(denom) < 1e-15)
+      throw new Error(
+        `f(x₁) − f(x₀) ≈ 0 at iteration ${i}.\n` +
+        `Secant method cannot continue. Try different initial guesses.`
+      );
+
+    const x2  = x1 - fx1 * (x1 - x0) / denom;
+    const err = Math.abs(x2 - x1);
+    table.push({ iter: i, x0, x1, fx1, x2, error: err });
+
+    x0 = x1; x1 = x2;
+    if (err < tol) break;
+  }
+  return { root: x1, table };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CHART
+═══════════════════════════════════════════════════════════════ */
+
+function buildChart(f, root, xMin, xMax) {
+  const canvas = $('chart-canvas');
+  const ctx    = canvas.getContext('2d');
+
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  $('chart-empty').style.display = 'none';
+
+  /* Sample points */
+  const N = 600;
+  const xs = [], ys = [];
+  for (let i = 0; i <= N; i++) {
+    const x = xMin + (xMax - xMin) * i / N;
+    xs.push(x);
+    try {
+      const y = f(x);
+      ys.push(isFinite(y) ? y : null);
+    } catch { ys.push(null); }
+  }
+
+  /* Clamp y for display */
+  const finite = ys.filter(v => v !== null);
+  const yArr   = finite.sort((a,b) => a - b);
+  const q05    = yArr[Math.floor(yArr.length * .05)] ?? -10;
+  const q95    = yArr[Math.floor(yArr.length * .95)] ?? 10;
+  const pad    = Math.max(Math.abs(q95 - q05) * .25, 1.5);
+  const yLow   = q05 - pad, yHigh = q95 + pad;
+
+  const rootY  = isFinite(f(root)) ? f(root) : 0;
+
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: xs,
+      datasets: [
+        {
+          label: 'f(x)',
+          data: xs.map((x,i) => ({ x, y: ys[i] })),
+          borderColor: '#6c63ff',
+          backgroundColor: 'rgba(108,99,255,.06)',
+          borderWidth: 2.2,
+          pointRadius: 0,
+          tension: 0.3,
+          spanGaps: false,
+          fill: true,
+        },
+        {
+          label: 'y = 0',
+          data: [{ x: xMin, y: 0 }, { x: xMax, y: 0 }],
+          borderColor: 'rgba(251,191,36,.5)',
+          borderWidth: 1.2,
+          borderDash: [6,4],
+          pointRadius: 0,
+          tension: 0,
+        },
+        {
+          label: `Root ≈ ${root.toFixed(6)}`,
+          data: [{ x: root, y: rootY }],
+          borderColor: '#ff4d6d',
+          backgroundColor: '#ff4d6d',
+          pointRadius: 8,
+          pointHoverRadius: 11,
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          showLine: false,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      animation: { duration: 600, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#13132b',
+          borderColor: '#2a2a55',
+          borderWidth: 1,
+          titleColor: '#e8e8ff',
+          bodyColor: '#9898c0',
+          callbacks: {
+            label: ctx => {
+              const y = ctx.parsed.y;
+              return y === null ? '' : ` f(x) = ${y.toFixed(5)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          min: xMin, max: xMax,
+          grid: { color: 'rgba(42,42,85,.6)' },
+          ticks: { color: '#5a5a80', font: { size: 11 }, maxTicksLimit: 10 },
+          title: { display: true, text: 'x', color: '#5a5a80' },
+        },
+        y: {
+          min: yLow, max: yHigh,
+          grid: { color: 'rgba(42,42,85,.6)' },
+          ticks: { color: '#5a5a80', font: { size: 11 }, maxTicksLimit: 8 },
+          title: { display: true, text: 'f(x)', color: '#5a5a80' },
+        },
+      },
+    },
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ITERATION TABLE
+═══════════════════════════════════════════════════════════════ */
+
+function buildTable(table, method) {
+  /* Define columns per method */
+  const colDefs = {
+    bisection: [
+      { key: 'iter',  head: 'Iter #',  cls: '' },
+      { key: 'a',     head: 'a',       cls: '' },
+      { key: 'b',     head: 'b',       cls: '' },
+      { key: 'xn',    head: 'xₙ (mid)',cls: 'highlight' },
+      { key: 'fxn',   head: 'f(xₙ)',   cls: '' },
+      { key: 'error', head: 'Error',   cls: '' },
+    ],
+    newton: [
+      { key: 'iter',  head: 'Iter #',  cls: '' },
+      { key: 'xn',    head: 'xₙ',      cls: '' },
+      { key: 'fxn',   head: 'f(xₙ)',   cls: '' },
+      { key: 'dfxn',  head: "f'(xₙ)",  cls: '' },
+      { key: 'xn1',   head: 'xₙ₊₁',   cls: 'highlight' },
+      { key: 'error', head: 'Error',   cls: '' },
+    ],
+    secant: [
+      { key: 'iter',  head: 'Iter #',  cls: '' },
+      { key: 'x0',    head: 'xₙ₋₁',   cls: '' },
+      { key: 'x1',    head: 'xₙ',      cls: '' },
+      { key: 'fx1',   head: 'f(xₙ)',   cls: '' },
+      { key: 'x2',    head: 'xₙ₊₁',   cls: 'highlight' },
+      { key: 'error', head: 'Error',   cls: '' },
+    ],
+  };
+
+  const cols = colDefs[method];
+  const thead = $('iter-thead');
+  const tbody = $('iter-tbody');
+
+  /* Build header */
+  thead.innerHTML = '<tr>' + cols.map(c => `<th>${c.head}</th>`).join('') + '</tr>';
+
+  /* Build body */
+  const lastIdx = table.length - 1;
+  tbody.innerHTML = table.map((row, idx) => {
+    const isLast = idx === lastIdx;
+    const cells  = cols.map(c => {
+      const v   = row[c.key];
+      const txt = c.key === 'iter' ? v : (c.key === 'error' ? fmtSci(v) : fmt(v));
+      return `<td class="${c.cls}">${txt}</td>`;
+    }).join('');
+    return `<tr class="${isLast ? 'converged-row' : ''}">${cells}</tr>`;
+  }).join('');
+
+  /* Update badge */
+  const last   = table[lastIdx];
+  const badge  = $('converge-badge');
+  badge.style.display = 'inline-block';
+  badge.textContent   = `✓ Converged in ${table.length} iteration${table.length !== 1 ? 's' : ''}  (ε = ${fmtSci(last.error)})`;
+
+  /* Table title */
+  const titles = { bisection: 'Bisection', newton: 'Newton-Raphson', secant: 'Secant' };
+  $('table-title').textContent = `Iteration Table — ${titles[method]}`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SOLVE
+═══════════════════════════════════════════════════════════════ */
+
+function solve() {
+  /* Animate button */
+  const btn      = $('btn-solve');
+  btn.innerHTML  = '<div class="spinner" style="display:inline-block"></div>';
+  btn.disabled   = true;
+  setTimeout(() => doSolve(btn), 40);  /* let DOM repaint */
+}
+
+function doSolve(btn) {
+  const restore = () => {
+    btn.innerHTML = '▶ &nbsp;Find Root';
+    btn.disabled  = false;
+  };
+
+  const funcStr = $('inp-func').value.trim();
+  const tol     = parseFloat($('inp-tol').value);
+  const maxIter = parseInt($('inp-maxiter').value);
+  const xMin    = parseFloat($('inp-xmin').value);
+  const xMax    = parseFloat($('inp-xmax').value);
+
+  /* Validate shared params */
+  if (!funcStr)             { showToast('Please enter a function f(x).'); restore(); return; }
+  if (isNaN(tol) || tol<=0) { showToast('Tolerance ε must be a positive number.'); restore(); return; }
+  if (isNaN(maxIter)||maxIter<1){ showToast('Max iterations must be ≥ 1.'); restore(); return; }
+  if (isNaN(xMin)||isNaN(xMax)||xMin>=xMax){ showToast('Plot x-range: "from" must be less than "to".'); restore(); return; }
+
+  /* Parse function */
+  let fObj;
+  try { fObj = parseFunction(funcStr); }
+  catch(e) { showToast(e.message); $('result-box').textContent = e.message; $('result-box').className = 'error'; restore(); return; }
+
+  const { f, df } = fObj;
+  let result;
+
+  try {
+    if (currentMethod === 'bisection') {
+      const a = parseFloat($('inp-a').value);
+      const b = parseFloat($('inp-b').value);
+      if (isNaN(a)||isNaN(b)) throw new Error('Enter valid numbers for a and b.');
+      result = bisection(f, a, b, tol, maxIter);
+
+    } else if (currentMethod === 'newton') {
+      const x0 = parseFloat($('inp-x0-nr').value);
+      if (isNaN(x0)) throw new Error('Enter a valid initial guess x₀.');
+      result = newtonRaphson(f, df, x0, tol, maxIter);
+
+    } else {
+      const x0 = parseFloat($('inp-x0-sc').value);
+      const x1 = parseFloat($('inp-x1-sc').value);
+      if (isNaN(x0)||isNaN(x1)) throw new Error('Enter valid initial guesses x₀ and x₁.');
+      result = secant(f, x0, x1, tol, maxIter);
+    }
+  } catch(e) {
+    const msg = e.message || String(e);
+    showToast('❌ ' + msg.split('\n')[0]);
+    $('result-box').textContent = msg;
+    $('result-box').className   = 'error';
+    restore();
+    return;
+  }
+
+  const { root, table } = result;
+  const fRoot  = f(root);
+  const last   = table[table.length - 1];
+  const labels = { bisection:'Bisection', newton:'Newton-Raphson', secant:'Secant' };
+
+  /* ── Update result box ── */
+  $('result-box').className   = 'success';
+  $('result-box').innerHTML   =
+    `✓ Root found: &nbsp;<strong>${root.toFixed(10)}</strong><br>` +
+    `f(root) ≈ &nbsp;${fmtSci(fRoot, 6)}<br>` +
+    `Iterations: &nbsp;${table.length} &nbsp;|&nbsp; Final Error: ${fmtSci(last.error)}`;
+
+  /* ── Stats strip ── */
+  $('stat-root').textContent  = root.toFixed(8);
+  $('stat-froot').textContent = fmtSci(fRoot);
+  $('stat-iters').textContent = table.length;
+  $('stat-error').textContent = fmtSci(last.error);
+
+  /* ── Chart ── */
+  buildChart(f, root, xMin, xMax);
+  $('chart-legend').style.display = 'flex';
+  $('legend-root').textContent     = root.toFixed(6);
+
+  /* ── Table ── */
+  buildTable(table, currentMethod);
+
+  /* ── Toast ── */
+  showToast(`✓ Root ≈ ${root.toFixed(6)} found in ${table.length} iterations`, 'success');
+
+  restore();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════════════════════ */
+
+function reset() {
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  $('chart-empty').style.display  = 'flex';
+  $('chart-legend').style.display = 'none';
+  $('result-box').className       = '';
+  $('result-box').textContent     = 'Enter parameters and click Find Root to begin.';
+  ['stat-root','stat-froot','stat-iters','stat-error'].forEach(id => $(id).textContent = '—');
+
+  $('iter-thead').innerHTML = '<tr></tr>';
+  $('iter-tbody').innerHTML = '<tr><td colspan="6" class="table-empty">No data yet. Run a calculation first.</td></tr>';
+  $('converge-badge').style.display = 'none';
+  $('table-title').textContent      = 'Iteration Table';
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════════════════════════ */
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const id = tab.dataset.tab;
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    $(`tab-${id}`).classList.add('active');
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   METHOD PILLS
+═══════════════════════════════════════════════════════════════ */
+
+document.querySelectorAll('.pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    currentMethod = pill.dataset.method;
+
+    /* Show/hide param panels */
+    document.querySelectorAll('.method-params').forEach(p => p.style.display = 'none');
+    $(`params-${currentMethod}`).style.display = 'block';
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   BUTTON EVENTS
+═══════════════════════════════════════════════════════════════ */
+
+$('btn-solve').addEventListener('click', solve);
+$('btn-reset').addEventListener('click', reset);
+
+/* Enter key triggers solve */
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter') && !$('btn-solve').disabled) solve();
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   QUICK EXAMPLE PRESETS (keyboard shortcut hints shown on first load)
+═══════════════════════════════════════════════════════════════ */
+(function init() {
+  /* Ensure correct param panel shown */
+  document.querySelectorAll('.method-params').forEach(p => p.style.display = 'none');
+  $('params-bisection').style.display = 'block';
+})();
+</script>
+</body>
+</html>
